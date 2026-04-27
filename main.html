@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tower of Hanoi - Recursion & Iteration Demo</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #1e1e2e;
+            color: #cdd6f4;
+        }
+        .container {
+            background: #313244;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        h1 {
+            text-align: center;
+            color: #89b4fa;
+            margin-top: 0;
+        }
+        .towers {
+            display: flex;
+            justify-content: space-around;
+            margin: 30px 0;
+            gap: 20px;
+        }
+        .tower {
+            flex: 1;
+            text-align: center;
+            background: #1e1e2e;
+            border-radius: 8px;
+            padding: 15px;
+            position: relative;
+        }
+        .tower-label {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #a6e3a1;
+            margin-bottom: 10px;
+        }
+        .peg {
+            position: relative;
+            height: 200px;
+            display: flex;
+            flex-direction: column-reverse;
+            align-items: center;
+            justify-content: flex-start;
+            background: linear-gradient(to bottom, #45475a 0%, #45475a 5%, transparent 5%);
+            background-size: 4px 100%;
+            background-repeat: no-repeat;
+            background-position: center;
+        }
+        .disk {
+            height: 25px;
+            margin: 1px 0;
+            border-radius: 12px;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        button {
+            background: #89b4fa;
+            color: #1e1e2e;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: transform 0.2s;
+        }
+        button:hover {
+            transform: scale(1.05);
+            background: #b4befe;
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .info {
+            background: #1e1e2e;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            font-size: 14px;
+        }
+        .highlight {
+            color: #f9e2af;
+            font-weight: bold;
+        }
+        .move-counter {
+            font-size: 18px;
+            text-align: center;
+            margin: 10px 0;
+            color: #f38ba8;
+        }
+        select, input {
+            background: #45475a;
+            color: #cdd6f4;
+            border: 1px solid #6c7086;
+            padding: 8px;
+            margin: 5px;
+            border-radius: 5px;
+        }
+        .recursion-tree {
+            background: #11111b;
+            padding: 10px;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🏯 Tower of Hanoi 🏯</h1>
+    <p style="text-align: center; font-size: 14px;">
+        <span class="highlight">RECURSION</span> (function calls itself) + 
+        <span class="highlight">ITERATION</span> (loops for rendering & animation)
+    </p>
+
+    <div class="controls">
+        <label>Disks: </label>
+        <input type="number" id="diskCount" min="1" max="7" value="3">
+        <button id="resetBtn">Reset</button>
+        <button id="autoSolveBtn">▶ Auto Solve (Recursive)</button>
+        <button id="stepBtn">⏯ Step (Iterative)</button>
+    </div>
+
+    <div class="move-counter">
+        Moves: <span id="moveCount">0</span> | 
+        Minimum moves: <span id="minMoves">7</span>
+    </div>
+
+    <div class="towers" id="towers">
+    </div>
+
+    <div class="info">
+        <strong>🔍 Recursion & Iteration Analysis:</strong>
+        <ul>
+            <li><span class="highlight">RECURSION:</span> <code>solveHanoiRecursive()</code> calls itself with <code>n-1</code> disks</li>
+            <li><span class="highlight">ITERATION:</span> <code>renderTowers()</code> loops through pegs/disks, <code>animateStep()</code> loop</li>
+            <li><span class="highlight">Stack Depth:</span> O(n) recursive calls (n = number of disks)</li>
+            <li><span class="highlight">Total Moves:</span> 2ⁿ - 1 = <span id="totalMovesFormula"></span></li>
+        </ul>
+    </div>
+
+    <div class="recursion-tree" id="recursionTree">
+        📊 Recursion trace will appear here during auto-solve...
+    </div>
+</div>
+
+<script>
+    // ------------------------------------------------------------
+    // GLOBAL STATE
+    // ------------------------------------------------------------
+    let pegs = [[], [], []];  // Each peg: array of disk sizes (bottom to top)
+    let moveCount = 0;
+    let animationSpeed = 500;
+    let isSolving = false;
+    let stepQueue = [];
+    
+    // Peg names: 0=A (source), 1=B (auxiliary), 2=C (destination)
+    const pegNames = ['A', 'B', 'C'];
+    
+    // ------------------------------------------------------------
+    // ITERATION 1: Render towers (nested loops over pegs and disks)
+    // ------------------------------------------------------------
+    function renderTowers() {
+        // ITERATION over each peg
+        const towersDiv = document.getElementById('towers');
+        towersDiv.innerHTML = '';
+        
+        for (let pegIdx = 0; pegIdx < 3; pegIdx++) {
+            const towerDiv = document.createElement('div');
+            towerDiv.className = 'tower';
+            
+            const label = document.createElement('div');
+            label.className = 'tower-label';
+            label.textContent = `Peg ${pegNames[pegIdx]}`;
+            towerDiv.appendChild(label);
+            
+            const pegDiv = document.createElement('div');
+            pegDiv.className = 'peg';
+            pegDiv.style.backgroundPosition = 'center';
+            
+            // Get disks on this peg (bottom to top order)
+            const disks = [...pegs[pegIdx]];
+            
+            // ITERATION over disks in this peg to render each one
+            for (let i = 0; i < disks.length; i++) {
+                const diskSize = disks[i];
+                const diskDiv = document.createElement('div');
+                diskDiv.className = 'disk';
+                
+                // Visual width proportional to disk size (relative to max disks)
+                const maxDisk = parseInt(document.getElementById('diskCount').value) || 3;
+                const widthPercent = (diskSize / maxDisk) * 80 + 20; // 20% to 100%
+                diskDiv.style.width = `${widthPercent}%`;
+                diskDiv.style.margin = '0 auto';
+                
+                // Color gradient based on disk size (iteration through colors)
+                const hue = (diskSize * 30) % 360;
+                diskDiv.style.backgroundColor = `hsl(${hue}, 70%, 60%)`;
+                diskDiv.style.border = `1px solid hsl(${hue}, 80%, 40%)`;
+                
+                pegDiv.appendChild(diskDiv);
+            }
+            
+            towerDiv.appendChild(pegDiv);
+            towersDiv.appendChild(towerDiv);
+        }
+        
+        // Update move counter display
+        document.getElementById('moveCount').textContent = moveCount;
+    }
+    
+    // ------------------------------------------------------------
+    // ITERATION 2: Reset game (clear all pegs, re-initialize)
+    // ------------------------------------------------------------
+    function resetGame() {
+        stopSolving();
+        const diskCount = parseInt(document.getElementById('diskCount').value);
+        
+        // Reset pegs: all disks on peg 0 (A)
+        pegs = [[], [], []];
+        for (let i = diskCount; i >= 1; i--) {
+            pegs[0].push(i);  // Larger number = larger disk
+        }
+        
+        moveCount = 0;
+        const minMoves = Math.pow(2, diskCount) - 1;
+        document.getElementById('minMoves').textContent = minMoves;
+        document.getElementById('totalMovesFormula').textContent = `2^${diskCount} - 1 = ${minMoves}`;
+        document.getElementById('recursionTree').innerHTML = '📊 Recursion trace will appear here during auto-solve...';
+        renderTowers();
+    }
+    
+    // ------------------------------------------------------------
+    // ITERATION 3: Move a single disk (with validation)
+    // ------------------------------------------------------------
+    function moveDisk(fromPeg, toPeg, recordMove = true) {
+        const from = pegs[fromPeg];
+        const to = pegs[toPeg];
+        
+        if (from.length === 0) {
+            console.log(`Invalid: Peg ${pegNames[fromPeg]} is empty`);
+            return false;
+        }
+        
+        const diskFrom = from[from.length - 1];
+        const diskTo = to.length > 0 ? to[to.length - 1] : Infinity;
+        
+        if (diskFrom > diskTo) {
+            console.log(`Invalid: Cannot place disk ${diskFrom} on smaller disk ${diskTo}`);
+            return false;
+        }
+        
+        // Perform the move
+        const moved = from.pop();
+        to.push(moved);
+        
+        if (recordMove) {
+            moveCount++;
+            renderTowers();
+        }
+        
+        return true;
+    }
+    
+    // ------------------------------------------------------------
+    // RECURSION: The classic Tower of Hanoi recursive algorithm
+    // ------------------------------------------------------------
+    // This function calls ITSELF (recursion!) to solve the tower
+    // Base case: n == 1 (move single disk)
+    // Recursive case: move n-1 disks to aux, move 1 disk, move n-1 disks to dest
+    // ------------------------------------------------------------
+    function solveHanoiRecursive(n, from, to, aux, recordMoves = true) {
+        // BASE CASE: Only one disk to move (termination condition)
+        if (n === 1) {
+            // Log recursion step for visualization
+            logRecursionStep(`base`, `Move disk 1 from ${pegNames[from]} → ${pegNames[to]}`);
+            moveDisk(from, to, recordMoves);
+            return;
+        }
+        
+        // RECURSIVE CASE 1: Move top n-1 disks from 'from' to 'aux'
+        logRecursionStep(`call`, `solveHanoiRecursive(${n-1}, ${pegNames[from]}, ${pegNames[aux]}, ${pegNames[to]})`);
+        solveHanoiRecursive(n-1, from, aux, to, recordMoves);
+        
+        // RECURSIVE CASE 2: Move largest disk from 'from' to 'to'
+        logRecursionStep(`move`, `Move disk ${n} from ${pegNames[from]} → ${pegNames[to]}`);
+        moveDisk(from, to, recordMoves);
+        
+        // RECURSIVE CASE 3: Move n-1 disks from 'aux' to 'to'
+        logRecursionStep(`call`, `solveHanoiRecursive(${n-1}, ${pegNames[aux]}, ${pegNames[to]}, ${pegNames[from]})`);
+        solveHanoiRecursive(n-1, aux, to, from, recordMoves);
+    }
+    
+    // Recursion trace logging (iteration over recursion steps)
+    let recursionLog = [];
+    function logRecursionStep(type, message) {
+        recursionLog.push(message);
+        // Keep only last 20 entries for display
+        if (recursionLog.length > 20) recursionLog.shift();
+        
+        const treeDiv = document.getElementById('recursionTree');
+        treeDiv.innerHTML = `📊 Recursion Call Stack (${recursionLog.length} recent):<br>` + 
+                           recursionLog.map(msg => `→ ${msg}`).join('<br>');
+    }
+    
+    // ------------------------------------------------------------
+    // ITERATION 4: Animate auto-solve step by step (using queue)
+    // ------------------------------------------------------------
+    let solveQueue = [];
+    
+    function collectMovesRecursive(n, from, to, aux) {
+        if (n === 1) {
+            solveQueue.push({from, to});
+            return;
+        }
+        collectMovesRecursive(n-1, from, aux, to);
+        solveQueue.push({from, to});
+        collectMovesRecursive(n-1, aux, to, from);
+    }
+    
+    function animateStep() {
+        if (!isSolving) return;
+        
+        if (stepQueue.length === 0) {
+            // Queue empty, solving complete
+            isSolving = false;
+            document.getElementById('autoSolveBtn').disabled = false;
+            document.getElementById('stepBtn').disabled = false;
+            document.getElementById('recursionTree').innerHTML += '<br>✅ SOLVED! Recursion complete.';
+            return;
+        }
+        
+        const move = stepQueue.shift();
+        moveDisk(move.from, move.to, true);
+        
+        setTimeout(() => animateStep(), animationSpeed);
+    }
+    
+    function startAutoSolve() {
+        if (isSolving) return;
+        
+        const diskCount = parseInt(document.getElementById('diskCount').value);
+        resetGame();
+        
+        recursionLog = [];
+        stepQueue = [];
+        
+        // Collect all moves using recursion (but don't animate yet)
+        // This demonstrates recursion generating the entire solution sequence
+        logRecursionStep(`start`, `Recursive algorithm started for ${diskCount} disks`);
+        collectMovesRecursive(diskCount, 0, 2, 1);
+        
+        logRecursionStep(`info`, `Total recursive calls generated: ${Math.pow(2, diskCount) - 1} moves`);
+        logRecursionStep(`info`, `Maximum recursion depth: ${diskCount}`);
+        
+        isSolving = true;
+        document.getElementById('autoSolveBtn').disabled = true;
+        document.getElementById('stepBtn').disabled = true;
+        
+        animateStep();
+    }
+    
+    // ------------------------------------------------------------
+    // ITERATION 5: Manual step-by-step solving
+    // ------------------------------------------------------------
+    function manualStep() {
+        if (isSolving) return;
+        
+        // Use iterative approach: prompt user for move
+        const from = prompt(`Enter source peg (0=${pegNames[0]}, 1=${pegNames[1]}, 2=${pegNames[2]}):`, "0");
+        const to = prompt(`Enter destination peg:`, "2");
+        
+        if (from !== null && to !== null) {
+            const fromIdx = parseInt(from);
+            const toIdx = parseInt(to);
+            if (!isNaN(fromIdx) && !isNaN(toIdx) && fromIdx >=0 && fromIdx <=2 && toIdx >=0 && toIdx <=2) {
+                moveDisk(fromIdx, toIdx, true);
+                
+                // Check win condition (all disks on peg 2)
+                if (pegs[2].length === parseInt(document.getElementById('diskCount').value)) {
+                    setTimeout(() => {
+                        alert(`🎉 Solved in ${moveCount} moves! Minimum possible: ${Math.pow(2, parseInt(document.getElementById('diskCount').value)) - 1}`);
+                    }, 100);
+                }
+            } else {
+                alert("Invalid peg numbers! Use 0, 1, or 2");
+            }
+        }
+    }
+    
+    function stopSolving() {
+        isSolving = false;
+        document.getElementById('autoSolveBtn').disabled = false;
+        document.getElementById('stepBtn').disabled = false;
+    }
+    
+    // ------------------------------------------------------------
+    // Event Listeners
+    // ------------------------------------------------------------
+    document.getElementById('resetBtn').addEventListener('click', () => {
+        stopSolving();
+        resetGame();
+    });
+    
+    document.getElementById('autoSolveBtn').addEventListener('click', startAutoSolve);
+    document.getElementById('stepBtn').addEventListener('click', manualStep);
+    document.getElementById('diskCount').addEventListener('change', resetGame);
+    
+    // ------------------------------------------------------------
+    // Initialize
+    // ------------------------------------------------------------
+    resetGame();
+    
+    // Display recursion explanation
+    console.log("Tower of Hanoi - Recursion & Iteration Demo");
+    console.log("RECURSION: solveHanoiRecursive() calls itself with n-1 disks");
+    console.log("ITERATION: renderTowers() uses nested loops, animateStep() uses while loop");
+</script>
+</body>
+</html>
